@@ -1,109 +1,115 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Morainet/HexoStudio/main/public/icon-192.png" width="112" alt="HexoStudio Logo">
+  <img src="public/icon-192.png" width="88" height="88" alt="">
+</p>
+<h1 align="center">HexoStudio</h1>
+<p align="center">
+  在浏览器或桌面应用中管理 Hexo 博客，写 Markdown、预览图表、调整主题，再用 Git 同步源码。
+</p>
+<p align="center">
+  <a href="https://github.com/Morainet/HexoStudio/actions/workflows/ci.yml"><img src="https://github.com/Morainet/HexoStudio/actions/workflows/ci.yml/badge.svg?branch=main" alt="main 分支持续集成状态"></a>
+  <a href="https://www.npmjs.com/package/@morainet/hexostudio"><img src="https://img.shields.io/npm/v/%40morainet%2Fhexostudio?color=365fc5" alt="npm 版本"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-087f75" alt="MIT 许可证"></a>
+</p>
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="https://github.com/Morainet/HexoStudio/releases/latest">下载桌面版</a> ·
+  <a href="#云端部署">云端部署</a> ·
+  <a href="docs/guide.md">使用指南</a> ·
+  <a href="CHANGELOG.md">更新记录</a>
 </p>
 
-# HexoStudio
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/workspace-dark.png">
+  <img src="docs/images/workspace-light.png" alt="HexoStudio 工作台示例，展示文章、页面、草稿统计，以及最近文章和常用操作">
+</picture>
 
-为 Hexo 博客打造的内容管理工作台。在网页或桌面程序中写文章、管理页面、调整主题配置，并通过 Git 同步源码。
+## 选择使用方式
 
-**网页 · macOS · Windows** ｜ **本机目录 · GitHub · GitLab** ｜ **深浅色 · 中英文**
+文章、图片和站点配置都保留在你的 Hexo 项目中。三种使用方式都支持简体中文和英文，界面可切换深色、浅色或跟随系统。
 
-[更新记录](CHANGELOG.md) · [快速开始](#快速开始) · [云端部署](docs/cloud-deployment.md) · [使用指南](docs/guide.md) · [本地配置](docs/configuration.md) · [OEM 品牌化](docs/branding.md) · [开发与发布](docs/development.md)
+| 你想怎么用 | 从哪里开始 | 保存时会发生什么 |
+| --- | --- | --- |
+| 在电脑上用浏览器写作 | [从源码启动](#快速开始) 或 [使用 npm](#使用-npm) | 写入本机目录，可在 Git 工作区检查差异、提交和推送 |
+| 用独立的桌面应用 | [下载 macOS 或 Windows 版](https://github.com/Morainet/HexoStudio/releases/latest) | 与本机网页版相同，支持本机目录和克隆的仓库 |
+| 从多台设备管理同一个博客 | [部署到云端](#云端部署) | 通过 GitHub 或 GitLab API 直接向选定分支提交，无需克隆仓库 |
 
-![HexoStudio 深色工作台](https://raw.githubusercontent.com/Morainet/HexoStudio/main/docs/images/workspace-dark.png)
-
-## 核心功能
-
-- **内容管理**：文章、草稿、独立页面，支持搜索、筛选与分页。
-- **Markdown 写作**：实时预览 Mermaid 图表与数学公式、快捷保存、图片粘贴与拖拽上传。[预览语法](docs/markdown-preview.md)
-- **封面与文章参数**：上传或选择封面，编辑摘要、精选、评论等主题字段，支持文本、布尔值、数字和 YAML。[使用说明](docs/article-fields.md)
-- **AI 辅助写作**：自配兼容 OpenAI 的服务，生成文章 / 大纲、润色选中文字，确认后插入或保存草稿。[配置说明](docs/ai-writing.md)
-- **站点配置**：编辑 Hexo 与主题配置，保留注释和自定义字段。
-- **Git 与部署**：本地查看差异、暂存、提交、拉取、推送；云端通过 API 直接提交到仓库。
-- **账号与外观**：管理员登录，深色 / 浅色 / 跟随系统，简体中文 / English。
-
-## 云端部署
-
-提供 **Vercel、Netlify、Render、Railway、Docker** 部署配置，也可运行在通用 Node.js 平台。准备 PostgreSQL / MySQL / MongoDB，在平台填写数据库、固定域名和两项密钥，再按网页引导创建管理员、连接 GitHub / GitLab 博客。
-
-云端每次保存直接生成仓库提交；博客构建由仓库自己的自动化流水线完成。无需本机目录或持久磁盘。具体步骤、环境变量与限制见 **[云端部署指南](docs/cloud-deployment.md)**。
+**首次使用需要一个 PostgreSQL、MySQL 或 MongoDB 数据库**，本机和桌面版也需要。数据库用于保存管理员账号，云端还用它保存会话和仓库凭据。
 
 ## 快速开始
 
-以下是本机 / 桌面版的启动方式。
+截图展示的是 `main` 分支的工作台，使用示例博客数据。想体验新版界面和最新依赖修复，建议从源码启动。npm 包和桌面安装包按发行版本更新。
 
-准备 **Node.js 22.12+、npm、Git** 和一个 **Hexo 源码项目**，以及可连接的 **PostgreSQL、MySQL 或 MongoDB**。数据库用于保存管理员账号，本机运行也需要配置。
-
-### 从源码启动
+准备好 Git、Node.js 22.12+ 和 npm。下面的命令只安装本机网页版需要的依赖。
 
 ```bash
 git clone https://github.com/Morainet/HexoStudio.git
 cd HexoStudio
-npm ci
+npm ci --omit=dev --ignore-scripts
 npm run web
 ```
 
-打开 [http://127.0.0.1:4545](http://127.0.0.1:4545)。启动桌面版则运行：
+打开 [http://127.0.0.1:4545](http://127.0.0.1:4545)，按向导完成首次配置。已安装桌面版可直接打开应用，从这一步开始。
 
-```bash
-npm run desktop
-```
-
-### npm 命令行版
-
-安装并启动：
-
-```bash
-npm install -g @morainet/hexostudio
-hs start
-```
-
-也可免全局安装运行 `npx --package @morainet/hexostudio hs start`。npm 包提供网页服务，桌面版请从 [GitHub Releases](https://github.com/Morainet/HexoStudio/releases/latest) 下载。
-
-运行 `hs --help` 查看端口、监听地址、博客目录和设置文件选项。
-
-后台运行可使用 `hs start -d`，通过 `hs status`、`hs stop`、`hs restart` 管理，`hs logs` 查看日志，`hs open` 打开工作台。完整命令说明见[命令行配置](docs/configuration.md#命令行启动)。
-
-遇到配置问题可运行 `hs doctor` 检查环境；`hs doctor --json` 输出机器可读报告。
-
-### 首次配置
-
-按向导完成三步：
-
-1. **连接数据库**：填写已有数据库的连接信息，账号需有创建表 / 集合及读写权限。
-2. **设置管理员**：设置登录用户名和密码，密码至少 8 位。
-3. **连接博客**：选择包含 `_config.yml` 的本机源码目录，或填写 GitHub / GitLab 仓库与访问 Token。
-
-远端仓库会克隆到运行 HexoStudio 的机器上。保存内容后，可通过 Git 工作区提交和推送；线上博客更新还需执行自己的部署流程。
+1. 填写[数据库连接地址](docs/guide.md#1-连接数据库)，确认数据库账号能创建表或集合并读写数据，点击 **验证并继续**。
+2. 设置工作台用户名和至少 8 个字符的密码，**创建管理员账号**。
+3. **连接博客**时，选择包含 `_config.yml` 和 `source/_posts` 的 Hexo 源码目录，或填写 GitHub.com / GitLab.com 仓库和访问令牌。博客在仓库子目录时，展开「更多选项」填写路径。
 
 <details>
-<summary>查看配置向导</summary>
+<summary>查看首次配置向导</summary>
 
-![首次配置：连接数据库](https://raw.githubusercontent.com/Morainet/HexoStudio/main/docs/images/setup-database.png)
+![本机首次设置的数据库连接界面](docs/images/setup-database.png)
 
 </details>
 
-连接地址示例、Token 配置和常见问题见[使用指南](https://github.com/Morainet/HexoStudio/blob/main/docs/guide.md)。服务器部署见[部署与配置](https://github.com/Morainet/HexoStudio/blob/main/docs/configuration.md#在服务器上运行)。
+### 使用 npm
+
+使用 `npx` 可直接启动已发布的网页版，无需全局安装。
+
+```bash
+npx --package @morainet/hexostudio hs start
+```
+
+日常使用也可以全局安装，随后在后台启动服务并打开浏览器。
+
+```bash
+npm install -g @morainet/hexostudio
+hs start -d
+hs open
+```
+
+用 `hs status` 查看状态，`hs logs` 查看日志，`hs restart` 重启服务，`hs stop` 停止服务。启动遇到问题时，运行 `hs doctor` 检查环境。更多选项见[命令行配置](docs/configuration.md#命令行启动)。
+
+## 从草稿到上线
+
+1. 在工作台点击 **新建草稿**，用 Markdown 写作。可以粘贴或拖入图片，预览 [Mermaid 图表和 KaTeX 公式](docs/markdown-preview.md)。
+2. 在侧栏设置标题、标签、分类和[封面等主题字段](docs/article-fields.md)。按 `Ctrl+S` 或 `⌘S` 保存。遇到版本冲突时，可以先对比并合并两份内容。
+3. 点击 **发布草稿**，把文件从 `source/_drafts` 移到 `source/_posts`。
+4. 要让读者看到文章，还需**构建并部署博客**。本机可在「构建与部署」运行已配置的 Hexo 命令，或推送源码触发仓库流水线。云端由博客仓库的流水线或托管平台构建和部署。
+
+还可以管理独立页面、编辑站点和主题配置，或接入兼容 OpenAI Chat Completions 的服务来[生成大纲、润色选区](docs/ai-writing.md)。AI 写作需要自行配置，生成结果经你确认后才会写入。
+
+## 云端部署
+
+[云端部署指南](docs/cloud-deployment.md)涵盖 [Vercel](docs/cloud-deployment.md#vercel)、[Netlify](docs/cloud-deployment.md#netlify)、[Render](docs/cloud-deployment.md#render)、[Railway](docs/cloud-deployment.md#railway)、[Docker](docs/cloud-deployment.md#docker--自建服务器) 和其他 Node.js 平台。部署的是 HexoStudio 管理后台，博客站点可以继续使用原有的托管服务。
+
+1. 在部署平台设置数据库连接、后台域名、加密密钥和初始化密钥，变量名见 [`.env.cloud.example`](.env.cloud.example)。
+2. 首次打开后台时，使用初始化密钥创建管理员。云端直接读取部署环境中的数据库配置。
+3. 连接博客源码仓库，确认令牌可以向目标分支提交。**云端保存、上传图片和删除文件都会直接创建提交**，请先核对分支。
+
+使用 MongoDB Atlas 免费集群时，可按[数据库保活指南](docs/cloud-deployment.md#mongodb-免费集群防闲置暂停)配置定时任务。已暂停的集群需要先在 Atlas 手动恢复。
 
 ## 开发与构建
 
+在仓库根目录运行 `npm ci` 安装完整依赖。开发和打包建议使用 Node.js 22.22.2+（22.x）或 24.15.0+（24.x），以满足桌面构建工具的要求。
+
 | 命令 | 用途 |
 | --- | --- |
-| `npm run check` | JavaScript 语法检查 |
-| `npm test` | 运行测试 |
-| `npm run test:package` | 打包并在临时目录验证 npm 安装与启动 |
-| `npm run package:mac` | 构建 macOS DMG / ZIP |
-| `npm run package:win` | 构建 Windows x64 安装版 / 便携版 |
+| `npm run web` / `npm run desktop` | 启动网页版或 Electron 桌面版 |
+| `npm run check` / `npm test` | 检查 JavaScript 语法或运行测试 |
+| `npm run test:package` | 验证 npm 包的干净安装、命令行和 HTTP 服务 |
+| `npm run preview:assets` / `npm run icons` | 更新离线预览资源或在 macOS 上生成图标 |
+| `npm run package:mac` / `npm run package:win` | 在 `dist/` 生成 macOS 或 Windows 安装包 |
 
-本机构建产物位于 `dist/`。GitHub Actions 提供：
+macOS 构建使用临时签名，尚未经过 Apple 公证。平台要求、CI 和发布流程见[开发与发布](docs/development.md)。
 
-- **CI**：运行 Node.js 22 / 24 检查、测试与漏洞扫描，在 Linux / Windows 验证 npm 安装包；另有三种云端数据库集成测试、Netlify 函数产物验证和 Docker 构建。
-- **Release builds**：手动构建 macOS Apple Silicon / Intel、Windows x64 安装包；推送匹配版本的 `v*` 标签时创建 Release 草稿。
-
-[查看 Actions](https://github.com/Morainet/HexoStudio/actions) · [构建与发布说明](https://github.com/Morainet/HexoStudio/blob/main/docs/development.md#github-actions-自动化)
-
-macOS 构建使用临时签名并校验应用完整性，尚未配置 Apple 开发者签名与公证；首次打开仍可能需要在系统设置中允许。安装及启动需在目标系统上验证。
-
-## 许可证
-
-[MIT](https://github.com/Morainet/HexoStudio/blob/main/LICENSE)
+[常见问题](docs/guide.md#常见问题) · [本地与服务器配置](docs/configuration.md) · [自定义品牌](docs/branding.md) · [反馈问题](https://github.com/Morainet/HexoStudio/issues) · [MIT 许可证](LICENSE)
