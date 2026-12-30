@@ -87,7 +87,7 @@ function sameOrigin(req) {
 }
 function staticFile(req, res, pathname) {
   const name = pathname === '/' ? 'index.html' : pathname.slice(1);
-  const types = { 'index.html': 'text/html', 'app.js': 'text/javascript', 'editor-tools.js': 'text/javascript', 'save-conflicts.js': 'text/javascript', 'mobile.js': 'text/javascript', 'ai.js': 'text/javascript', 'network.js': 'text/javascript', 'article-fields.js': 'text/javascript', 'i18n.js': 'text/javascript', 'preferences.js': 'text/javascript', 'branding.js': 'text/javascript', 'style.css': 'text/css', 'favicon.svg': 'image/svg+xml', 'favicon.ico': 'image/x-icon', 'favicon-32.png': 'image/png', 'icon-192.png': 'image/png', 'apple-touch-icon.png': 'image/png' };
+  const types = { 'index.html': 'text/html', 'app.js': 'text/javascript', 'editor-tools.js': 'text/javascript', 'save-conflicts.js': 'text/javascript', 'mobile.js': 'text/javascript', 'ai.js': 'text/javascript', 'network.js': 'text/javascript', 'article-fields.js': 'text/javascript', 'i18n.js': 'text/javascript', 'preferences.js': 'text/javascript', 'branding.js': 'text/javascript', 'style.css': 'text/css', 'lake.svg': 'image/svg+xml', 'favicon.svg': 'image/svg+xml', 'favicon.ico': 'image/x-icon', 'favicon-32.png': 'image/png', 'icon-192.png': 'image/png', 'apple-touch-icon.png': 'image/png' };
   Object.assign(types, require('../public/preview-assets.json').files, { 'rich-preview.js': 'text/javascript', 'diagram-preview.html': 'text/html', 'diagram-preview.js': 'text/javascript', 'diagram-preview.css': 'text/css' });
   if (!Object.hasOwn(types, name)) return send(res, 404, { error: '未找到页面' });
   res.writeHead(200, {

@@ -12,7 +12,7 @@ const DisplayPreferences = (() => {
     const resolved = preferences.theme === 'system' ? (system.matches ? 'dark' : 'light') : preferences.theme;
     document.documentElement.dataset.theme = resolved;
     document.documentElement.style.colorScheme = resolved;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#14171c' : '#fafbfc');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#141a29' : '#f6f7fb');
   }
   function persist() { try { localStorage.setItem(key, JSON.stringify(preferences)); } catch { /* Preferences still work when storage is unavailable. */ } }
   function applyLanguage() {

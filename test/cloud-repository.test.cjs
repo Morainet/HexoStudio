@@ -115,3 +115,32 @@ test('AI draft creation includes reviewed prose in a single remote commit and ca
   await assert.rejects(content.create({title:'Unreviewed',kind:'post',content:'Never publish automatically'}),/草稿/);
   assert.equal(writes.length,1);
 });
+
+test('one snapshot refreshes all lists and only changed blobs are downloaded again', async () => {
+  const paths = new RemoteRepository(connection);
+  const entries = ['_posts/a.md', '_drafts/b.md', 'about/index.md'].map((name,i) =>
+    ({path:'blog/source/'+name, id:String(i+1)}));
+  let snapshots = 0, reads = 0;
+  const cache = new Map();
+  const repo = {
+    path:name=>paths.path(name), relative:name=>paths.relative(name),
+    async snapshot() { snapshots++; return {entries}; },
+    async read(snapshot,path) {
+      reads++;
+      const modified = snapshot.entries.find(entry=>entry.path===path).id;
+      return {buffer:Buffer.from('Version '+modified), modified};
+    }
+  };
+  const refresh = () => new CloudContent(repo,cache).lists();
+  const first = await refresh();
+  assert.deepEqual([first.posts.length,first.drafts.length,first.pages.length],[1,1,1]);
+  assert.deepEqual([snapshots,reads],[1,3]);
+  assert.deepEqual(await refresh(),first);
+  assert.deepEqual([snapshots,reads],[2,3]);
+  entries[0].id='4';
+  entries.splice(1,1);
+  const latest = await refresh();
+  assert.equal(latest.posts[0].excerpt,'Version 4');
+  assert.deepEqual(latest.drafts,[]);
+  assert.deepEqual([snapshots,reads],[3,4]);
+});

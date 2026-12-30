@@ -148,11 +148,25 @@ function setEditorDirty() {
 function schedulePreview(delay = 280) {
   const version = ++state.previewVersion;
   clearTimeout(state.previewTimer);
+  const preview = $('#preview');
+  if (!preview || preview.classList.contains('hidden')) return;
+  const content = $('#editor')?.value ?? state.editorBuffer ?? '';
+  if (preview.renderedContent === content) return;
+  const current = () => version === state.previewVersion && preview === $('#preview');
   state.previewTimer = setTimeout(async () => {
+    if (!current()) return;
     try {
-      const result = await api('preview', { method: 'POST', data: { content: $('#editor')?.value || state.editorBuffer || '' } });
-      if (version === state.previewVersion && $('#preview')) { $('#preview').innerHTML = result.html; window.RichPreview?.enhance($('#preview')); }
-    } catch (error) { if (version === state.previewVersion && $('#preview')) $('#preview').textContent = t`预览失败：${error.message}`; }
+      const result = await api('preview', { method: 'POST', data: { content } });
+      if (!current()) return;
+      preview.innerHTML = result.html;
+      window.RichPreview?.enhance(preview);
+      preview.renderedContent = content;
+    } catch (error) {
+      if (current()) {
+        delete preview.renderedContent;
+        preview.textContent = t`预览失败：${error.message}`;
+      }
+    }
   }, delay);
 }
 function updateShell() {
@@ -178,7 +192,7 @@ function dashboard() {
   const count = state.posts.length;
   const recent = state.posts.slice(0, 5);
   $('#view').innerHTML = `${pageHead('WORKSPACE', t("工作台"), state.site?.title ? t`${escapeHTML(state.site.title)} · 内容概览` : t("查看博客内容，继续你的创作。"), `<button data-ai-write="new" class="secondary">${icon('sparkles')} ${t("AI 写作")}</button><button id="hero-new" class="primary">${icon('plus')} ${t("新建草稿")}</button>`)}
-    <div class="stats"><div class="stat-card"><span class="stat-icon">${icon('post')}</span><div><small>${t("文章总数")}</small><strong>${count}</strong></div><span class="stat-tail">${t("已发布")}</span></div><div class="stat-card"><span class="stat-icon">${icon('pages')}</span><div><small>${t("页面总数")}</small><strong>${state.pages.length}</strong></div><span class="stat-tail">${t("独立页面")}</span></div><div class="stat-card"><span class="stat-icon">${icon('pen')}</span><div><small>${t("草稿数量")}</small><strong>${state.drafts.length}</strong></div><span class="stat-tail">${t("待完成")}</span></div></div>
+    <div class="stats"><div class="stat-card" data-tone="posts"><span class="stat-icon">${icon('post')}</span><div><small>${t("文章总数")}</small><strong>${count}</strong></div><span class="stat-tail">${t("已发布")}</span></div><div class="stat-card" data-tone="pages"><span class="stat-icon">${icon('pages')}</span><div><small>${t("页面总数")}</small><strong>${state.pages.length}</strong></div><span class="stat-tail">${t("独立页面")}</span></div><div class="stat-card" data-tone="drafts"><span class="stat-icon">${icon('pen')}</span><div><small>${t("草稿数量")}</small><strong>${state.drafts.length}</strong></div><span class="stat-tail">${t("待完成")}</span></div></div>
     <div class="columns"><section class="panel"><div class="panel-title"><h3>${t("最近的文章")}</h3><button data-view="posts">${t("查看全部")} ${icon('arrow')}</button></div><div class="post-list">${recent.length ? recent.map(post => row(post, true)).join('') : `<div class="empty"><div class="symbol">${icon('post')}</div>${t("还没有文章，创建第一篇吧。")}</div>`}</div></section><section class="panel"><div class="panel-title"><h3>${t("常用操作")}</h3></div><div class="quick-actions"><button class="quick-action" id="quick-new"><span class="q-icon">${icon('pen')}</span><span><strong>${t("新建草稿")}</strong><small>${t("记录想法，稍后发布")}</small></span>${icon('arrow', 'icon quick-arrow')}</button><button class="quick-action" data-view="pages"><span class="q-icon">${icon('pages')}</span><span><strong>${t("管理页面")}</strong><small>${t("编辑关于、友链等独立页面")}</small></span>${icon('arrow', 'icon quick-arrow')}</button><button class="quick-action" data-view="config"><span class="q-icon">${icon('settings')}</span><span><strong>${t("编辑站点配置")}</strong><small>${t("调整 Hexo 与主题设置")}</small></span>${icon('arrow', 'icon quick-arrow')}</button></div><div class="hint-card">${t("草稿不会展示在博客中。准备好后发布，再构建站点。")}</div></section></div>`;
   $('#hero-new').onclick = () => showNewPost('draft');
   $('#quick-new').onclick = () => showNewPost('draft');
@@ -274,7 +288,7 @@ function editorPage() {
     document.querySelectorAll('[data-editor-tab]').forEach(tab => tab.classList.toggle('active', tab === button));
     $('#editor').classList.toggle('hidden', preview);
     $('#preview').classList.toggle('hidden', !preview);
-    if (preview) schedulePreview(0);
+    schedulePreview(0);
   });
   $('#editor-snippet').onchange = event => {
     const kind = event.target.value; event.target.value = '';
@@ -657,7 +671,17 @@ async function createPost() {
   closeModal();
   await openPost(result.value.path, kind, true);
 }
-async function refreshPosts() { const root = state.root; const [posts, drafts, pages] = await Promise.all([api('posts'), api('posts', { params: { kind: 'draft' } }), api('posts', { params: { kind: 'page' } })]); if (root !== state.root) return; state.posts = posts.posts; state.drafts = drafts.posts; state.pages = pages.posts; }
+async function refreshPosts() {
+  const root = state.root;
+  const request = state.listRequest = Symbol();
+  const lists = state.cloud ? await api('content-lists') : await Promise.all([
+    api('posts'), api('posts', { params: { kind: 'draft' } }), api('posts', { params: { kind: 'page' } })
+  ]).then(([posts, drafts, pages]) => ({ posts: posts.posts, drafts: drafts.posts, pages: pages.posts }));
+  if (root !== state.root || request !== state.listRequest) return;
+  state.posts = lists.posts;
+  state.drafts = lists.drafts;
+  state.pages = lists.pages;
+}
 async function openPost(path, kind = 'post', skipGuard = false) {
   if (!skipGuard && ((state.view === 'editor' && !canLeaveEditor()) || (state.view === 'config' && !canLeaveConfig()))) return;
   const request = state.contentRequest = {};

@@ -30,7 +30,7 @@ async function createWindow() {
     if (process.platform === 'darwin') app.dock.setIcon(applicationIcon);
     window = new BrowserWindow({
       ...windowBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea),
-      title: brand.name, backgroundColor: nativeTheme.shouldUseDarkColors ? '#14171c' : '#fafbfc',
+      title: brand.name, backgroundColor: nativeTheme.shouldUseDarkColors ? '#141a29' : '#f6f7fb',
       show: false, autoHideMenuBar: process.platform !== 'darwin',
       icon: applicationIcon,
       webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.cjs') }

@@ -23,7 +23,7 @@ function configName(scope){
 function text(value){if(typeof value!=='string'||Buffer.byteLength(value)>MAX_TEXT)throw failure('云端文本内容无效或超过 1 MB');return value;}
 function date(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)?value:new Date().toISOString().replace('T',' ').slice(0,19);}
 class CloudContent {
-  constructor(repo){this.repo=repo;}
+  constructor(repo, summaries = new Map()){this.repo=repo;this.summaries=summaries;}
   async site(snapshot){
     const config=(await this.repo.read(snapshot,this.repo.path('_config.yml'))).buffer.toString('utf8');
     const field=name=>config.match(new RegExp(`^${name}:[ \t]*([^\\r\\n]*)`,'mi'))?.[1].replace(/^['"]|['"]$/g,'').trim()||'';
@@ -33,14 +33,49 @@ class CloudContent {
     const result=await this.repo.read(snapshot,this.repo.path(articlePath(name,kind)));
     const content=result.buffer.toString('utf8');return {path:name,kind,content,meta:parsePost(content,name),modified:result.modified};
   }
-  async list(kind='post'){
-    articlePath('validate.md',kind);const snapshot=await this.repo.snapshot(), prefix=kind==='post'?'source/_posts/':kind==='draft'?'source/_drafts/':'source/';
-    const names=snapshot.entries.map(entry=>this.repo.relative(entry.path)).filter(name=>name?.startsWith(prefix)&&/\.(md|markdown)$/i.test(name)).map(name=>name.slice(prefix.length)).filter(name=>{try{articlePath(name,kind);return true;}catch{return false;}});
-    if(names.length>500)throw failure('云端单类内容最多加载 500 篇，请拆分仓库');
-    const output=[];let cursor=0,total=0;
-    await Promise.all(Array.from({length:Math.min(6,names.length)},async()=>{
-      while(cursor<names.length){const name=names[cursor++], post=await this.read(snapshot,name,kind);total+=Buffer.byteLength(post.content);if(total>20_000_000)throw failure('文章列表内容过大');output.push({path:name,kind,...post.meta,modified:post.modified});}
-    }));return output.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  async lists(){
+    const snapshot = await this.repo.snapshot();
+    const [posts, drafts, pages] = await Promise.all(
+      ['post', 'draft', 'page'].map(kind => this.list(kind, snapshot))
+    );
+    return {posts, drafts, pages};
+  }
+  async list(kind='post', snapshot){
+    articlePath('validate.md',kind);
+    snapshot ||= await this.repo.snapshot();
+    const prefix = kind==='post'?'source/_posts/':kind==='draft'?'source/_drafts/':'source/';
+    const files = [];
+    for (const entry of snapshot.entries) {
+      const relative = this.repo.relative(entry.path);
+      if (!relative?.startsWith(prefix) || !/\.(md|markdown)$/i.test(relative)) continue;
+      const name = relative.slice(prefix.length);
+      try { articlePath(name,kind); } catch { continue; }
+      files.push({name, entry});
+    }
+    if(files.length>500)throw failure('云端单类内容最多加载 500 篇，请拆分仓库');
+    const output = new Array(files.length);
+    let cursor=0,total=0;
+    await Promise.all(Array.from({length:Math.min(6,files.length)},async()=>{
+      while(cursor<files.length){
+        const index = cursor++, {name, entry} = files[index];
+        let summary = this.summaries.get(entry.path);
+        if (!entry.id || summary?.item.modified !== entry.id) {
+          const post = await this.read(snapshot,name,kind);
+          const item = {path:name,kind,...post.meta,modified:post.modified};
+          summary = {item, bytes:Buffer.byteLength(post.content)};
+          // Bound retained metadata even for unusually large front matter. Never cache bodies.
+          this.summaries.delete(entry.path);
+          if (entry.id && JSON.stringify(item).length <= 4096) {
+            if (this.summaries.size >= 1500) this.summaries.delete(this.summaries.keys().next().value);
+            this.summaries.set(entry.path, summary);
+          }
+        }
+        total += summary.bytes;
+        if(total>20_000_000)throw failure('文章列表内容过大');
+        output[index] = summary.item;
+      }
+    }));
+    return output.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   }
   async create(data){
     if(typeof data.title!=='string'||!data.title.trim()||data.title.length>300)throw failure('文章标题无效');

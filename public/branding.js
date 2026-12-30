@@ -2,6 +2,8 @@
 const BrandUI = (() => {
   let record = { branding: { name: 'HexoStudio', accentLight: '#365fc5', accentDark: '#9dbbff' } };
   const originalIcons = [...document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]')].map(node => node.cloneNode(true));
+  const defaultLogo = originalIcons.find(icon => icon.type === 'image/svg+xml')?.href || '';
+  const logoFor = (name, logo) => logo || (name === 'HexoStudio' ? defaultLogo : '');
   let favicon;
   const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   function contrast(color) {
@@ -16,7 +18,7 @@ const BrandUI = (() => {
     document.querySelectorAll('[data-brand-name]').forEach(node => text(node, brand.name));
     document.querySelectorAll('[data-brand-tagline]').forEach(node => text(node, brand.tagline || HexoI18n.t('内容管理工作台')));
     document.querySelectorAll('.auth-brand,.brand-mark').forEach(node => {
-      const source = brand.logo || '';
+      const source = logoFor(brand.name, brand.logo);
       if (node.dataset.brandLogo === source && node.dataset.brandText === brand.name) return;
       node.dataset.brandLogo = source; node.dataset.brandText = brand.name;
       node.classList.toggle('custom-brand-logo', Boolean(source));
@@ -56,10 +58,11 @@ const BrandUI = (() => {
     text(document.querySelector('#brand-preview-name'), name);
     text(document.querySelector('#brand-preview-tagline'), document.querySelector('#brand-tagline').value || HexoI18n.t('内容管理工作台'));
     const logoInput = document.querySelector('#brand-logo');
-    const logo = logoInput.dataset.imageValue || logoInput.value.trim();
+    const logo = logoFor(name, logoInput.dataset.imageValue || logoInput.value.trim());
     for (const key of ['logo', 'favicon']) { const input = document.querySelector(`#brand-${key}`); document.querySelector(`[data-brand-clear="${key}"]`).classList.toggle('hidden', !input.dataset.imageValue && !input.value); }
     const mark = document.querySelector('#brand-preview-mark'); mark.replaceChildren();
-    if (/^(https:\/\/|data:image\/(png|jpeg|webp);base64,)/.test(logo)) {
+    mark.classList.toggle('default-logo', Boolean(logo && logo === defaultLogo));
+    if ((logo && logo === defaultLogo) || /^(https:\/\/|data:image\/(png|jpeg|webp);base64,)/.test(logo)) {
       const img = document.createElement('img'); img.src = logo; img.alt = ''; img.referrerPolicy = 'no-referrer'; img.onerror = () => text(mark, Array.from(name)[0]); mark.append(img);
     } else text(mark, Array.from(name)[0]);
   }

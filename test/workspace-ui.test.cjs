@@ -259,3 +259,25 @@ test('configuration save conflicts open review while retaining pending edits',as
   const ctx=load('function updateConfigStatus()', 'function appendCommandLog(',{$,state,toast(){},reviewSaveConflict:kind=>reviews.push(kind),api:async()=>{throw Object.assign(new Error('conflict'),{status:409});}});
   await ctx.saveConfig();assert.deepEqual(reviews,['config']);assert.equal(state.configBuffer,'mine');assert.equal(state.config.modified,'v1');assert.equal(state.configDirty,true);
 });
+
+test('hidden editor previews make no requests and unchanged visible previews reuse rendered HTML', async () => {
+  let hidden = true, run;
+  const $ = ui(), requests = [];
+  $('#preview').classList = {contains:()=>hidden};
+  $('#editor').value = 'hello';
+  const ctx = load('function schedulePreview(', 'function updateShell(', {
+    $, state:{previewVersion:0,editorBuffer:'previous'}, window:{},
+    clearTimeout(){run=null;}, setTimeout(fn){run=fn;},
+    async api(_,options){requests.push(options.data.content);return {html:options.data.content};}
+  });
+  ctx.schedulePreview();
+  assert.equal(run,null);
+  hidden=false;
+  ctx.schedulePreview(); await run();
+  assert.equal($('#preview').innerHTML,'hello');
+  ctx.schedulePreview();
+  assert.equal(run,null);
+  $('#editor').value='';
+  ctx.schedulePreview(); await run();
+  assert.deepEqual(requests,['hello','']);
+});

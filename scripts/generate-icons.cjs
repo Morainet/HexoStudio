@@ -1,15 +1,21 @@
-// Convert the existing logo into platform icon containers (macOS tools required).
+// Convert the SVG master into platform icon containers (macOS tools required).
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
-const source = path.join(root, 'docs/brand/hexostudio-icon-black.png');
+const source = path.join(root, 'public/favicon.svg');
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'hexostudio-icons-'));
 const desktop = path.join(root, 'desktop/icons');
 const web = path.join(root, 'public');
-function png(size, destination) {
-  execFileSync('sips', ['-z', String(size), String(size), source, '--out', destination], { stdio: 'pipe' });
+const master = path.join(temporary, 'master.png');
+const dock = path.join(desktop, 'icon.png');
+function render(svg, size, destination, inset = 0) {
+  execFileSync('swift', ['-module-cache-path', path.join(temporary, 'modules'),
+    path.join(__dirname, 'render-icon.swift'), svg, String(size), destination, String(inset)]);
+}
+function png(size, destination, input = master) {
+  execFileSync('sips', ['-z', String(size), String(size), input, '--out', destination], { stdio: 'pipe' });
 }
 function ico(sizes, destination) {
   const header = Buffer.alloc(6 + sizes.length * 16);
@@ -32,22 +38,27 @@ function ico(sizes, destination) {
 }
 try {
   fs.mkdirSync(desktop, { recursive: true });
+  render(source, 1024, master);
+  render(source, 1024, dock, 96);
+  // iOS masks the tile itself. Move the shared clip and edge highlight outside the canvas.
+  const square = path.join(temporary, 'square.svg');
+  const svg = fs.readFileSync(source, 'utf8');
+  const fullBleed = svg.replace(/<path id="outline" d="[^"]+"\s*\/>/, '<rect id="outline" x="-4" y="-4" width="264" height="264"/>');
+  if (fullBleed === svg) throw new Error('Missing SVG outline for the Apple touch icon');
+  fs.writeFileSync(square, fullBleed);
+  render(square, 180, path.join(web, 'apple-touch-icon.png'));
   png(32, path.join(web, 'favicon-32.png'));
   png(192, path.join(web, 'icon-192.png'));
-  png(180, path.join(web, 'apple-touch-icon.png'));
-  const embedded = fs.readFileSync(path.join(web, 'icon-192.png')).toString('base64');
-  fs.writeFileSync(path.join(web, 'favicon.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><style>@media(prefers-color-scheme:dark){image{filter:brightness(0) invert(1)}}</style><image width="192" height="192" href="data:image/png;base64,${embedded}"/></svg>\n`);
-  png(1024, path.join(desktop, 'icon.png'));
   ico([16, 32, 48], path.join(web, 'favicon.ico'));
   ico([16, 24, 32, 48, 64, 128, 256], path.join(desktop, 'icon.ico'));
   const iconset = path.join(temporary, 'icon.iconset');
   fs.mkdirSync(iconset);
   for (const size of [16, 32, 128, 256, 512]) {
-    png(size, path.join(iconset, `icon_${size}x${size}.png`));
-    png(size * 2, path.join(iconset, `icon_${size}x${size}@2x.png`));
+    png(size, path.join(iconset, `icon_${size}x${size}.png`), dock);
+    png(size * 2, path.join(iconset, `icon_${size}x${size}@2x.png`), dock);
   }
   execFileSync('iconutil', ['-c', 'icns', iconset, '-o', path.join(desktop, 'icon.icns')]);
-  console.log('Website, macOS and Windows icons generated from the existing logo.');
+  console.log('Website, macOS and Windows icons generated from the SVG master.');
 } finally {
   fs.rmSync(temporary, { recursive: true, force: true });
 }

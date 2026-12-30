@@ -5,9 +5,18 @@ const {RemoteRepository}=require('./remote-repository.cjs');
 const {CloudContent}=require('./cloud-content.cjs');
 const {renderPreview}=require('./preview.cjs');
 const ai=require('./ai.cjs');
-const {timingSafeEqual}=require('node:crypto');
+const {timingSafeEqual,createHash}=require('node:crypto');
 function createCloudHandler({config=cloudConfig(),store=createCloudStore(config),repository=connection=>new RemoteRepository(connection),checkUpdates=require('./updates.cjs').checkBrandUpdates,aiTransport=ai.completion}={}){
   const auth=new CloudAuth(store,config);
+  let summaryScope, summaries;
+  function summariesFor(connection) {
+    const scope = createHash('sha256').update(JSON.stringify(connection)).digest('hex');
+    if (scope !== summaryScope) {
+      summaryScope = scope;
+      summaries = new Map();
+    }
+    return summaries;
+  }
   const allowedOrigins=new Set(config.origins || [config.origin]);
   const send=(res,status,data,headers={})=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers});res.end(JSON.stringify(data));};
   async function body(req){
@@ -78,7 +87,8 @@ function createCloudHandler({config=cloudConfig(),store=createCloudStore(config)
       }
       if(route==='/api/preview'&&req.method==='POST'){const input=await body(req);if(typeof input.content!=='string'||Buffer.byteLength(input.content)>1_000_000)throw failure('云端文本内容无效或超过 1 MB');return send(res,200,{html:renderPreview(input.content)});}
       if(!connection)throw failure('请先连接 Hexo 项目');
-      const repo=repository(connection),content=new CloudContent(repo);
+      const repo=repository(connection),content=new CloudContent(repo,summariesFor(connection));
+      if(route==='/api/content-lists'&&req.method==='GET')return send(res,200,await content.lists());
       if(route.startsWith('/images/hexostudio/')&&req.method==='GET'){
         const image=await content.image(decodeURIComponent(route.slice('/images/hexostudio/'.length)));
         res.writeHead(200,{'Content-Type':image.mime,'Cache-Control':'private, max-age=60','X-Content-Type-Options':'nosniff'});return res.end(image.buffer);

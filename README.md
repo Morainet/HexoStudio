@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Morainet/HexoStudio/main/docs/brand/hexostudio-icon-black.png" width="112" alt="HexoStudio Logo">
+  <img src="https://raw.githubusercontent.com/Morainet/HexoStudio/main/public/icon-192.png" width="112" alt="HexoStudio Logo">
 </p>
 
 # HexoStudio

@@ -9,9 +9,16 @@ test('cloud HTTP enforces bootstrap, authentication, CSRF and disabled local com
   const config={origin:'https://studio.example',secret:'ab'.repeat(32),setupKey:'bootstrap-'.repeat(5)};
   const cipher=codec(config.secret);let record={revision:0,payload:cipher.seal({})};
   const store=versionedStore(fn=>fn({async read(){return {...record};},async cas(version,payload){if(version!==record.revision)return false;record={revision:version+1,payload};return true;}}),cipher);
+  let downloads=0;
   const repository=connection=>{
     const paths=new RemoteRepository(connection);paths.connection.branch||='main';
-    return {connection:paths.connection,path:name=>paths.path(name),relative:name=>paths.relative(name),async snapshot(){return {entries:[{path:'_config.yml',size:24}]};},async read(){return {buffer:Buffer.from('title: Cloud\ntheme: test')};}};
+    return {connection:paths.connection,path:name=>paths.path(name),relative:name=>paths.relative(name),
+      async snapshot(){return {entries:[{path:'_config.yml',size:24},{path:'source/_posts/a.md',id:'v1'}]};},
+      async read(_,name){
+        if(name==='_config.yml')return {buffer:Buffer.from('title: Cloud\ntheme: test')};
+        downloads++;
+        return {buffer:Buffer.from('Article'),modified:'v1'};
+      }};
   };
   let updateChecks=0;
   const checkUpdates=async()=>{updateChecks++;return {currentVersion:'0.8.0',status:'no-release'};};
@@ -25,6 +32,7 @@ test('cloud HTTP enforces bootstrap, authentication, CSRF and disabled local com
   assert.equal((await call('/')).status,200);
   assert.equal((await call('/api/health')).status,200);
   assert.equal((await call('/api/status')).status,401);
+  assert.equal((await call('/api/content-lists')).status,401);
   assert.equal((await call('/api/configs')).status,401);
   assert.equal((await call('/api/updates')).status,401);
   assert.equal((await call('/api/version')).status,401);
@@ -62,6 +70,15 @@ test('cloud HTTP enforces bootstrap, authentication, CSRF and disabled local com
   const status=await (await call('/api/status')).json();assert.equal(status.mode,'cloud');assert.equal(status.site.title,'Cloud');
   assert.equal(JSON.stringify(status).includes('very-private-token'),false);
   assert.equal(status.connection.branch,'main');
+  const lists=async()=>await (await call('/api/content-lists')).json();
+  const initial=await lists();
+  assert.equal(initial.posts[0].excerpt,'Article');
+  assert.deepEqual(await lists(),initial);
+  assert.deepEqual(await lists(),initial);
+  assert.equal(downloads,2); // Two independent function instances, one download each.
+  assert.equal((await call('/api/remote/connect','POST',{provider:'github',repository:'owner/other',token:'other-token'})).status,200);
+  assert.deepEqual(await lists(),initial);
+  assert.equal(downloads,3);
   const files=await (await call('/api/configs')).json();
   assert.deepEqual(files,{files:[{scope:'site',path:'_config.yml',bytes:24,kind:'site'}]});
   assert.equal((await call('/api/project','POST',{root:'/tmp'})).status,400);
