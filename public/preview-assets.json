@@ -1,10 +1,11 @@
 {
   "versions": {
-    "mermaid": "12.2.0",
+    "mermaid": "13.0.0",
     "katex": "0.19.1"
   },
   "files": {
     "vendor/mermaid/LICENSE.txt": "text/plain",
+    "vendor/mermaid/THIRD_PARTY_NOTICES.txt": "text/plain",
     "vendor/mermaid/mermaid.min.js": "text/javascript",
     "vendor/katex/LICENSE.txt": "text/plain",
     "vendor/katex/katex.min.css": "text/css",

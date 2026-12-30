@@ -11,8 +11,10 @@ for (const name of ['mermaid', 'katex']) {
   const directory = path.dirname(require.resolve(`${name}/package.json`));
   versions[name] = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'))).version;
   copy(path.join(directory, 'LICENSE'), `vendor/${name}/LICENSE.txt`, 'text/plain');
-  if (name === 'mermaid') copy(path.join(directory, 'dist/mermaid.min.js'), 'vendor/mermaid/mermaid.min.js', 'text/javascript');
-  else {
+  if (name === 'mermaid') {
+    copy(path.join(directory, 'THIRD_PARTY_NOTICES'), 'vendor/mermaid/THIRD_PARTY_NOTICES.txt', 'text/plain');
+    copy(path.join(directory, 'dist/mermaid.min.js'), 'vendor/mermaid/mermaid.min.js', 'text/javascript');
+  } else {
     copy(path.join(directory, 'dist/katex.min.css'), 'vendor/katex/katex.min.css', 'text/css');
     for (const font of fs.readdirSync(path.join(directory, 'dist/fonts'))) {
       const extension = path.extname(font);

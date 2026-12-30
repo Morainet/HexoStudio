@@ -53,8 +53,8 @@
   "dependencies": {
     "katex": "^0.19.1",
     "markdown-it": "14.3.3",
-    "mongodb": "^6.21.0",
-    "mysql2": "^3.24.6",
+    "mongodb": "^7.10.1",
+    "mysql2": "^3.27.0",
     "pg": "^8.23.1",
     "socks": "^2.8.10",
     "sql.js": "^1.15.1",
@@ -64,7 +64,13 @@
   "devDependencies": {
     "electron": "45.0.0",
     "electron-builder": "^26.15.3",
-    "mermaid": "^12.2.0"
+    "mermaid": "^13.0.0"
+  },
+  "overrides": {
+    "minimatch@>=7 <11": "^11.0.31",
+    "node-gyp@12": "^13.2.0",
+    "semver@7": "^7.8.6",
+    "tar@7": "^8.2.3"
   },
   "build": {
     "appId": "dev.hexostudio.app",
