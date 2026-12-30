@@ -69,7 +69,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --omit=dev --ignore-scripts
-      - run: node --test test/cloud-database.test.cjs
+      - name: Test cloud databases with the MySQL service's pinned public key
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        shell: bash
+        run: |
+          # Trust the disposable service directly, not a key fetched over plaintext TCP.
+          key=$(docker exec "$MYSQL_CONTAINER" cat /var/lib/mysql/public_key.pem | node -p "encodeURIComponent(require('node:fs').readFileSync(0, 'utf8'))")
+          export HEXOSTUDIO_TEST_MYSQL_URL="${HEXOSTUDIO_TEST_MYSQL_URL}?serverPublicKey=$key"
+          node --test test/cloud-database.test.cjs
       - run: docker build -t hexostudio-cloud:test .
 
   test:
