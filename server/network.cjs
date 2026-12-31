@@ -92,9 +92,20 @@ function dispatcher() {
   const agent = createDispatcher(config);
   cached = { key, agent }; return agent;
 }
-function fetchNetwork(url, options) {
+async function fetchNetwork(url, options) {
+  const target = new URL(url);
+  if (target.username || target.password || target.hash) throw new Error('仓库 API 地址无效');
+  // Only repository and release APIs use this transport. Keep credentials on their original host.
+  const path = target.pathname + target.search;
+  let endpoint;
+  if (target.origin === 'https://api.github.com' && target.pathname.startsWith('/repos/')) {
+    endpoint = 'https://api.github.com' + path;
+  } else if (target.origin === 'https://gitlab.com' && target.pathname.startsWith('/api/v4/projects/')) {
+    endpoint = 'https://gitlab.com' + path;
+  } else throw new Error('仓库 API 地址无效');
   const agent = dispatcher();
-  return agent ? require('undici').fetch(url, { ...options, dispatcher: agent }) : globalThis.fetch(url, options);
+  const init = { ...options, redirect: 'error' };
+  return agent ? require('undici').fetch(endpoint, { ...init, dispatcher: agent }) : globalThis.fetch(endpoint, init);
 }
 function aiAgent(address, signal) {
   const url = proxyUrl();

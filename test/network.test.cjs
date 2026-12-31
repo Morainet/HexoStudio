@@ -53,14 +53,34 @@ test('network settings preserve credentials privately, reject invalid modes, and
   assert.equal(network.mutation(saved, { revision: saved.revision, mode: 'direct' }).proxyUrl, undefined);
 });
 
+// Exercise the underlying dispatcher with local servers, outside the repository URL policy.
+function transportFetch(t, url, options) {
+  const dispatcher = network.createDispatcher(network.current());
+  t.after(() => dispatcher.close());
+  return require('undici').fetch(url, { ...options, dispatcher });
+}
+
+test('repository transport restricts destinations and refuses redirects', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => ({ url, redirect: init.redirect }));
+  for (const url of ['https://api.github.com/repos/a/b/releases/latest', 'https://gitlab.com/api/v4/projects/a%2Fb/repository/tree?page=2']) {
+    assert.deepEqual(await network.fetchNetwork(url, { redirect: 'follow' }), { url, redirect: 'error' });
+  }
+  for (const url of ['http://api.github.com/repos/a/b', 'https://api.github.com.example.org/repos/a/b',
+    'https://gitlab.com:8443/api/v4/projects/a', 'https://user@api.github.com/repos/a/b',
+    'https://gitlab.com/api/v4/users', 'https://127.0.0.1/repos/a/b']) {
+    await assert.rejects(network.fetchNetwork(url), /仓库 API 地址无效/);
+  }
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
 test('HTTP requests traverse SOCKS with remote target DNS; explicit direct mode skips it', async t => {
   const target = http.createServer((req, res) => res.end('through-proxy'));
   const port = await listen(target, t), requests = await proxy(t);
-  const response = await network.fetchNetwork(`http://destination.invalid:${port}/`, { signal: AbortSignal.timeout(2000) });
+  const response = await transportFetch(t, `http://destination.invalid:${port}/`, { signal: AbortSignal.timeout(2000) });
   assert.equal(await response.text(), 'through-proxy');
   assert.equal(requests[0].host, 'destination.invalid');
   network.configure(() => ({ mode: 'direct' }));
-  const direct = await network.fetchNetwork(`http://127.0.0.1:${port}/`);
+  const direct = await transportFetch(t, `http://127.0.0.1:${port}/`);
   assert.equal(await direct.text(), 'through-proxy'); assert.equal(requests.length, 1);
 });
 
@@ -70,7 +90,7 @@ test('a failed manual proxy does not silently fall back to a direct connection',
   const port = await listen(target, t);
   network.configure(() => ({ mode: 'socks5', proxyUrl: 'socks5://127.0.0.1:1' }));
   t.after(() => network.configure(() => undefined));
-  await assert.rejects(network.fetchNetwork(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1000) }));
+  await assert.rejects(transportFetch(t, `http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1000) }));
   assert.equal(hits, 0);
 });
 
@@ -142,6 +162,6 @@ test('AI proxy pins the validated IP and TLS failure sends no API credentials', 
   }), /无法连接 AI/);
   assert.equal(destinations[0].host, '93.184.216.34');
   assert.equal(requests, 0, 'no HTTP request or credential is sent before valid TLS');
-  await assert.rejects(network.fetchNetwork(`https://public.example:${port}/`, { signal: AbortSignal.timeout(2000) }));
+  await assert.rejects(transportFetch(t, `https://public.example:${port}/`, { signal: AbortSignal.timeout(2000) }));
   assert.equal(requests, 0, 'repository/update transport also rejects an untrusted certificate');
 });

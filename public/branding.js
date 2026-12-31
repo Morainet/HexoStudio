@@ -3,7 +3,20 @@ const BrandUI = (() => {
   let record = { branding: { name: 'HexoStudio', accentLight: '#365fc5', accentDark: '#9dbbff' } };
   const originalIcons = [...document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]')].map(node => node.cloneNode(true));
   const defaultLogo = originalIcons.find(icon => icon.type === 'image/svg+xml')?.href || '';
-  const logoFor = (name, logo) => logo || (name === 'HexoStudio' ? defaultLogo : '');
+  function httpsUrl(value) {
+    if (!value) return '';
+    try {
+      const url = new URL(value);
+      if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+    } catch { /* Incomplete input while editing. */ }
+    return '';
+  }
+  function imageUrl(value) {
+    if (!value || value.length > 360000) return '';
+    const match = /^data:image\/(png|jpeg|webp);base64,([a-zA-Z0-9+/]+={0,2})$/.exec(value);
+    return match ? `data:image/${match[1]};base64,${match[2]}` : httpsUrl(value);
+  }
+  const logoFor = (name, logo) => imageUrl(logo) || (name === 'HexoStudio' ? defaultLogo : '');
   let favicon;
   const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   function contrast(color) {
@@ -35,13 +48,14 @@ const BrandUI = (() => {
       text(document.querySelector('#auth-description'), brand.loginDescription || HexoI18n.t('使用管理员账号继续管理博客。'));
     }
     document.querySelectorAll('[data-brand-footer]').forEach(node => { text(node, brand.footerText || ''); node.classList.toggle('hidden', !brand.footerText); });
-    document.querySelectorAll('[data-brand-help]').forEach(node => { node.classList.toggle('hidden', !brand.helpUrl); if (brand.helpUrl) node.href = brand.helpUrl; else node.removeAttribute('href'); });
+    const helpUrl = httpsUrl(brand.helpUrl);
+    document.querySelectorAll('[data-brand-help]').forEach(node => { node.classList.toggle('hidden', !helpUrl); if (helpUrl) node.href = helpUrl; else node.removeAttribute('href'); });
     const root = document.documentElement;
     const light = brand.accentLight || '#365fc5', dark = brand.accentDark || '#9dbbff';
     root.dataset.oemColors = String(light.toLowerCase() !== '#365fc5' || dark.toLowerCase() !== '#9dbbff');
     root.style.setProperty('--oem-light', light); root.style.setProperty('--oem-dark', dark);
     root.style.setProperty('--oem-light-ink', contrast(light)); root.style.setProperty('--oem-dark-ink', contrast(dark));
-    const next = brand.favicon || '';
+    const next = imageUrl(brand.favicon);
     if (next !== favicon) {
       document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(node => node.remove());
       if (next) for (const rel of ['icon', 'apple-touch-icon']) { const link = document.createElement('link'); link.rel = rel; link.href = next; document.head.append(link); }
@@ -62,7 +76,7 @@ const BrandUI = (() => {
     for (const key of ['logo', 'favicon']) { const input = document.querySelector(`#brand-${key}`); document.querySelector(`[data-brand-clear="${key}"]`).classList.toggle('hidden', !input.dataset.imageValue && !input.value); }
     const mark = document.querySelector('#brand-preview-mark'); mark.replaceChildren();
     mark.classList.toggle('default-logo', Boolean(logo && logo === defaultLogo));
-    if ((logo && logo === defaultLogo) || /^(https:\/\/|data:image\/(png|jpeg|webp);base64,)/.test(logo)) {
+    if (logo) {
       const img = document.createElement('img'); img.src = logo; img.alt = ''; img.referrerPolicy = 'no-referrer'; img.onerror = () => text(mark, Array.from(name)[0]); mark.append(img);
     } else text(mark, Array.from(name)[0]);
   }

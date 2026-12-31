@@ -16,7 +16,13 @@
           secure: ['securityLevel', 'startOnLoad', 'suppressErrorRendering', 'maxTextSize', 'maxEdges', 'htmlLabels', 'flowchart', 'theme', 'themeCSS', 'themeVariables'] });
         const rendered = await mermaid.render(`diagram-${version}`, data.source);
         if (version !== latest) return;
-        target.innerHTML = rendered.svg;
+        // SVG in an image cannot execute scripts or embed active document content.
+        const image = document.createElement('img');
+        image.alt = 'Mermaid';
+        image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(rendered.svg);
+        await image.decode();
+        if (version !== latest) return;
+        target.replaceChildren(image);
       } catch {
         if (version !== latest) return;
         target.replaceChildren();
