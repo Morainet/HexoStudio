@@ -98,13 +98,23 @@ async function fetchNetwork(url, options) {
   // Only repository and release APIs use this transport. Keep credentials on their original host.
   let endpoint;
   if (target.origin === 'https://api.github.com' && target.pathname.startsWith('/repos/')) {
-    endpoint = 'https://api.github.com/repos/' + target.pathname.slice('/repos/'.length) + target.search;
+    endpoint = new URL('https://api.github.com/repos/');
   } else if (target.origin === 'https://gitlab.com' && target.pathname.startsWith('/api/v4/projects/')) {
-    endpoint = 'https://gitlab.com/api/v4/projects/' + target.pathname.slice('/api/v4/projects/'.length) + target.search;
+    endpoint = new URL('https://gitlab.com/api/v4/projects/');
   } else throw new Error('仓库 API 地址无效');
+  // Preserve encoded slashes in GitLab project IDs, file paths and branch names.
+  const segments = target.pathname.slice(endpoint.pathname.length).split('/');
+  if (segments.some(part => !part)) throw new Error('仓库 API 地址无效');
+  endpoint.pathname += segments.map(part => encodeURIComponent(decodeURIComponent(part))).join('/');
+  for (const [key, value] of target.searchParams) {
+    if (!['recursive', 'per_page', 'page', 'ref'].includes(key) || endpoint.searchParams.has(key)) {
+      throw new Error('仓库 API 参数无效');
+    }
+    endpoint.searchParams.set(key, value);
+  }
   const agent = dispatcher();
   const init = { ...options, redirect: 'error' };
-  return agent ? require('undici').fetch(endpoint, { ...init, dispatcher: agent }) : globalThis.fetch(endpoint, init);
+  return agent ? require('undici').fetch(endpoint.href, { ...init, dispatcher: agent }) : globalThis.fetch(endpoint.href, init);
 }
 function aiAgent(address, signal) {
   const url = proxyUrl();

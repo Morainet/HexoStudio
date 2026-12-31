@@ -62,7 +62,10 @@ function transportFetch(t, url, options) {
 
 test('repository transport restricts destinations and refuses redirects', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => ({ url, redirect: init.redirect }));
-  for (const url of ['https://api.github.com/repos/a/b/releases/latest', 'https://gitlab.com/api/v4/projects/a%2Fb/repository/tree?page=2']) {
+  for (const url of ['https://api.github.com/repos/a/b/releases/latest',
+    'https://gitlab.com/api/v4/projects/a%2Fb/repository/tree?page=2',
+    'https://gitlab.com/api/v4/projects/a%2Fb%2Fc/repository/files/blog%2Fpost.md?ref=feature%2Fdocs',
+    'https://api.github.com/repos/a/b/branches/feature%2Fdocs']) {
     assert.deepEqual(await network.fetchNetwork(url, { redirect: 'follow' }), { url, redirect: 'error' });
   }
   for (const url of ['http://api.github.com/repos/a/b', 'https://api.github.com.example.org/repos/a/b',
@@ -70,7 +73,10 @@ test('repository transport restricts destinations and refuses redirects', async 
     'https://gitlab.com/api/v4/users', 'https://127.0.0.1/repos/a/b']) {
     await assert.rejects(network.fetchNetwork(url), /仓库 API 地址无效/);
   }
-  assert.equal(fetch.mock.callCount(), 2);
+  for (const query of ['page=2&page=3', 'unknown=test']) {
+    await assert.rejects(network.fetchNetwork('https://gitlab.com/api/v4/projects/a%2Fb?' + query), /仓库 API 参数无效/);
+  }
+  assert.equal(fetch.mock.callCount(), 4);
 });
 
 test('HTTP requests traverse SOCKS with remote target DNS; explicit direct mode skips it', async t => {
