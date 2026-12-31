@@ -2,19 +2,28 @@
 const BrandUI = (() => {
   let record = { branding: { name: 'HexoStudio', accentLight: '#365fc5', accentDark: '#9dbbff' } };
   const originalIcons = [...document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]')].map(node => node.cloneNode(true));
-  const defaultLogo = originalIcons.find(icon => icon.type === 'image/svg+xml')?.href || '';
+  const defaultLogo = '/favicon.svg?v=4';
   function httpsUrl(value) {
     if (!value) return '';
     try {
       const url = new URL(value);
-      if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+      if (url.protocol === 'https:' && !url.username && !url.password) {
+        return 'https://' + url.href.slice('https://'.length).replace(/[<>"']/g, char => '%' + char.charCodeAt(0).toString(16));
+      }
     } catch { /* Incomplete input while editing. */ }
     return '';
   }
   function imageUrl(value) {
     if (!value || value.length > 360000) return '';
     const match = /^data:image\/(png|jpeg|webp);base64,([a-zA-Z0-9+/]+={0,2})$/.exec(value);
-    return match ? `data:image/${match[1]};base64,${match[2]}` : httpsUrl(value);
+    if (!match) return httpsUrl(value);
+    try {
+      const payload = btoa(atob(match[2]));
+      if (payload !== match[2]) return '';
+      if (match[1] === 'png') return 'data:image/png;base64,' + payload;
+      if (match[1] === 'jpeg') return 'data:image/jpeg;base64,' + payload;
+      return 'data:image/webp;base64,' + payload;
+    } catch { return ''; }
   }
   const logoFor = (name, logo) => imageUrl(logo) || (name === 'HexoStudio' ? defaultLogo : '');
   let favicon;
